@@ -104,6 +104,19 @@ def generate_chart(df, title, author):
     rate = (df["page"].iloc[-1] - df["page"].iloc[0]) / days
     remaining_pages = total_pages - df["page"].iloc[-1]
     finish_date = df["date"].iloc[-1] + timedelta(days=remaining_pages / rate)
+
+    df["pages_read_since_last"] = df["page"].diff().fillna(df["page"].iloc[0])
+    df["days_since_last"] = df["date"].diff().dt.days.fillna(0)
+    df["pace_per_session"] = df["pages_read_since_last"] / df[
+        "days_since_last"
+    ].replace(0, 1)
+
+    max_burst_read = df["pages_read_since_last"].max()
+    max_days_gap = df["days_since_last"].max()
+
+    valid_sessions = df[df["pages_read_since_last"] > 0]["pace_per_session"]
+    mean_session_pace = valid_sessions.mean() if not valid_sessions.empty else 0.0
+
     future_dates = pd.date_range(df["date"].iloc[-1], finish_date, periods=5)
     future_days = (future_dates - df["date"].iloc[-1]).days
     future_pages = df["page"].iloc[-1] + rate * future_days
@@ -129,10 +142,20 @@ def generate_chart(df, title, author):
     filename = f"data/{generate_safe_filename(title)}.png"
     plt.savefig(filename, dpi=300)
     plt.show()
+
     print_success(f"{author} – {title}")
     print_info(f"Estimated total pages: {total_pages}")
-    print_info(f"Average pace: {rate:.2f} pages/day")
+    print_info(f"Average overall pace: {rate:.2f} pages/day")
     print_info(f"Estimated finish date: {finish_date.strftime('%d %B %Y')}")
+
+    print_divider()
+    print_info("📊 Habit Detailed Analysis:")
+    print_info(f"Largest reading burst: {max_burst_read:.0f} pages in a single update")
+    print_info(f"Longest gap without reading: {max_days_gap:.0f} days")
+    print_info(
+        f"Average pace per reading session: {mean_session_pace:.2f} pages/session"
+    )
+
     print_success(f"Chart saved to: {filename}")
     print_divider()
 
