@@ -36,7 +36,7 @@ def print_divider():
     print(Fore.CYAN + "─" * 60)
 
 
-def configurar_interface():
+def configure_interface():
     plt.rcParams.update(
         {
             "axes.facecolor": "#121212",
@@ -50,7 +50,7 @@ def configurar_interface():
     )
 
 
-def configurar_selenium():
+def configure_selenium():
     chrome_options = Options()
     chrome_options.add_experimental_option("detach", True)
     chrome_options.add_argument("--start-maximized")
@@ -59,20 +59,20 @@ def configurar_selenium():
     return webdriver.Chrome(service=service, options=chrome_options)
 
 
-def gerar_nome_arquivo_seguro(title):
+def generate_safe_filename(title):
     safe_title = re.sub(r"[\\/*?\"<>|]", "", title)
     return safe_title.replace(" ", "_").lower()
 
 
-def extrair_dados_pagina(driver):
+def extract_page_data(driver):
     soup = BeautifulSoup(driver.page_source, "html.parser")
     title_tag = soup.find("a", class_="bookTitle")
     author_tag = soup.find("span", itemprop="name")
-    title = title_tag.get_text(strip=True) if title_tag else "Livro"
-    author = author_tag.get_text(strip=True) if author_tag else "Autor desconhecido"
+    title = title_tag.get_text(strip=True) if title_tag else "Book"
+    author = author_tag.get_text(strip=True) if author_tag else "Unknown Author"
     timeline = soup.find("div", class_="readingTimeline")
     if not timeline:
-        raise Exception("Nenhuma linha do tempo encontrada.")
+        raise Exception("No timeline found.")
     rows = timeline.find_all("div", class_="readingTimeline__row")
     data = []
     for row in rows:
@@ -91,13 +91,13 @@ def extrair_dados_pagina(driver):
             percent = float(percent_match.group(1))
             data.append((date, page, percent))
     if not data:
-        raise Exception("Nenhum progresso encontrado.")
+        raise Exception("No progress found.")
     df = pd.DataFrame(data, columns=["date", "page", "percent"])
     df = df.sort_values("date").reset_index(drop=True)
     return df, title, author
 
 
-def gerar_grafico(df, title, author):
+def generate_chart(df, title, author):
     total_pages = round(df["page"].iloc[-1] / (df["percent"].iloc[-1] / 100))
     df["percent"] = (df["page"] / total_pages) * 100
     days = (df["date"].iloc[-1] - df["date"].iloc[0]).days or 1
@@ -107,67 +107,67 @@ def gerar_grafico(df, title, author):
     future_dates = pd.date_range(df["date"].iloc[-1], finish_date, periods=5)
     future_days = (future_dates - df["date"].iloc[-1]).days
     future_pages = df["page"].iloc[-1] + rate * future_days
-    for _ in tqdm(range(100), desc="Gerando gráfico", ncols=70):
+    for _ in tqdm(range(100), desc="Generating chart", ncols=70):
         plt.pause(0.01)
     plt.figure(figsize=(10, 6))
-    plt.plot(df["date"], df["page"], "o-", label="Progresso Real", color="gold")
-    plt.plot(future_dates, future_pages, "--", color="orange", label="Projeção")
+    plt.plot(df["date"], df["page"], "o-", label="Actual Progress", color="gold")
+    plt.plot(future_dates, future_pages, "--", color="orange", label="Projection")
     plt.axvline(
         finish_date,
         color="red",
         linestyle=":",
-        label=f"Previsão: {finish_date.strftime('%d %b %Y')}",
+        label=f"Estimated finish: {finish_date.strftime('%d %b %Y')}",
     )
     plt.title(f"{title} – {author}", fontsize=14, weight="bold")
-    plt.xlabel("Data")
-    plt.ylabel("Página Lida")
+    plt.xlabel("Date")
+    plt.ylabel("Page")
     plt.grid(True, linestyle="--", alpha=0.6)
     plt.legend()
     plt.tight_layout()
     if not os.path.exists("data"):
         os.makedirs("data")
-    filename = f"data/{gerar_nome_arquivo_seguro(title)}.png"
+    filename = f"data/{generate_safe_filename(title)}.png"
     plt.savefig(filename, dpi=300)
     plt.show()
     print_success(f"{author} – {title}")
-    print_info(f"Total estimado de páginas: {total_pages}")
-    print_info(f"Ritmo médio: {rate:.2f} páginas/dia")
-    print_info(f"Previsão de término: {finish_date.strftime('%d de %B de %Y')}")
-    print_success(f"Gráfico salvo em: {filename}")
+    print_info(f"Estimated total pages: {total_pages}")
+    print_info(f"Average pace: {rate:.2f} pages/day")
+    print_info(f"Estimated finish date: {finish_date.strftime('%d %B %Y')}")
+    print_success(f"Chart saved to: {filename}")
     print_divider()
 
 
-def iniciar_processo():
-    configurar_interface()
+def start_process():
+    configure_interface()
     print_header("GOODREADS TRACKER")
-    print_info("Cole o link de review e pressione ENTER")
-    print_info("Digite 'sair' para encerrar")
+    print_info("Paste the review link and press ENTER")
+    print_info("Type 'exit' to quit")
     print_divider()
-    driver = configurar_selenium()
+    driver = configure_selenium()
     driver.set_window_size(350, 800)
-    contador = 1
+    counter = 1
     while True:
-        link = input(Fore.CYAN + f"🔗 Link #{contador}: ").strip()
-        if link.lower() == "sair":
-            print_header("👋 Encerrando o programa")
+        link = input(Fore.CYAN + f"🔗 Link #{counter}: ").strip()
+        if link.lower() == "exit":
+            print_header("👋 Exiting program")
             break
         if not link:
-            print_error("Nenhum link informado.")
+            print_error("No link provided.")
             continue
         try:
             driver.get(link)
             input(
                 Fore.YELLOW
-                + "⏳ Quando a página terminar de carregar e você estiver logado, pressione [ENTER]..."
+                + "⏳ When the page finishes loading and you are logged in, press [ENTER]..."
             )
-            print_info("Extraindo dados...")
-            df, title, author = extrair_dados_pagina(driver)
-            gerar_grafico(df, title, author)
-            contador += 1
+            print_info("Extracting data...")
+            df, title, author = extract_page_data(driver)
+            generate_chart(df, title, author)
+            counter += 1
         except Exception as e:
             print_error(str(e))
             print_divider()
 
 
 if __name__ == "__main__":
-    iniciar_processo()
+    start_process()
