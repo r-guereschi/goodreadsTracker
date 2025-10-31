@@ -35,3 +35,5 @@ A simple tool to track your reading progress from a Goodreads review and generat
 - Use the review page that contains your personal reading timeline.
 - Ensure you are logged in to Goodreads when the browser opens.
 - If no progress entries are found, the script will inform you.
+
+Enjoy visualizing your reading progress!
